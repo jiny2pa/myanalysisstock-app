@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORB & IRP 가상투자 백테스터 v0.13</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --up:#22c55e; --down:#ef4444; --warn:#f59e0b; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1160px; margin: 0 auto; }
+    .header-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+    .header-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    h1 { font-size: 1.4rem; margin: 0; }
+    .ver-badge { display: inline-block; padding: 3px 9px; border-radius: 999px; background: rgba(56,189,248,0.16); color: var(--accent); border: 1px solid rgba(56,189,248,0.4); font-size: 0.78rem; font-weight: 700; }
+    .asof-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; background: #0f172a; border: 1px solid #334155; color: #e2e8f0; font-size: 0.78rem; font-weight: 600; }
+    .mini-btn { padding: 6px 10px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .mini-btn:hover { border-color: var(--accent); }
+    .north-star { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: linear-gradient(90deg, rgba(56,189,248,0.16), rgba(34,197,94,0.12)); border: 1px solid rgba(56,189,248,0.42); font-size: 0.9rem; font-weight: 600; color: #e0f2fe; }
+    .ns-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: rgba(56,189,248,0.22); color: var(--accent); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; margin-right: 8px; vertical-align: middle; }
+    .data-badge { display: inline-block; padding: 2px 6px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; margin-left: 6px; }
+    .badge-real { background: rgba(34,197,94,0.16); color: var(--up); border: 1px solid rgba(34,197,94,0.4); }
+    .badge-mock { background: rgba(148,163,184,0.16); color: var(--muted); border: 1px solid rgba(148,163,184,0.3); }
+    .badge-warn { background: rgba(245,158,11,0.18); color: var(--warn); border: 1px solid rgba(245,158,11,0.45); }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab-btn { width: auto; padding: 9px 15px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #cbd5e1; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .tab-btn.irp-tab.active { background: var(--up); color: #0f172a; border-color: var(--up); }
+    .tab-btn.paper-tab.active { background: var(--warn); color: #0f172a; border-color: var(--warn); }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .kpi { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px; }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .kpi-val { font-size: 1.15rem; font-weight: 700; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input[type="number"], input[type="file"], select, textarea, button.run-btn { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: var(--text); font-size: 0.9rem; }
+    .irp-input { padding: 5px 6px !important; font-size: 0.82rem !important; text-align: right; max-width: 76px; margin-left: auto; }
+    button.run-btn { background: var(--accent); color: #0f172a; font-weight: 700; border: none; cursor: pointer; }
+    button.sec-btn { padding: 8px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; font-weight: 700; cursor: pointer; }
+    .lev-group { display: flex; gap: 10px; align-items: center; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 7px 10px; }
+    .lev-item { display: flex; align-items: center; gap: 5px; font-size: 0.85rem; color: var(--text); margin: 0; cursor: pointer; }
+    .lev-item input { width: auto; accent-color: var(--accent); }
+    .up { color: var(--up); } .down { color: var(--down); } .warn { color: var(--warn); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid #334155; text-align: right; vertical-align: middle; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    .scroll { max-height: 280px; overflow-y: auto; }
+    .section-title { font-size: 0.95rem; font-weight: 700; margin: 0 0 10px; color: #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .file-status { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .hidden { display: none; }
+    .alert-box { padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px; border: 1px solid #334155; background: #0f172a; }
+    .alert-ok { border-color: rgba(34,197,94,0.45); color: #86efac; background: rgba(34,197,94,0.08); }
+    .alert-bad { border-color: rgba(239,68,68,0.5); color: #fca5a5; background: rgba(239,68,68,0.1); }
+    .note-strip { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; padding: 8px 12px; border-radius: 8px; background: #0f172a; border: 1px solid #334155; }
+    .action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header-row">
+    <div class="header-left">
+      <h1 id="mainTitle">ORB 가상투자 백테스터 — 종합 요약</h1>
+      <span class="ver-badge" id="appVersionBadge">v0.13</span>
+    </div>
+    <div class="header-right">
+      <span class="asof-badge" id="asOfBadge">기준: 기본 스냅샷 ~2026-12-27</span>
+      <button class="mini-btn" id="resetSnapshotBtn" type="button">기본 스냅샷 복원</button>
+    </div>
+  </div>
+
+  <div class="north-star">
+    <span class="ns-tag">NORTH STAR</span>
+    매일매일의 꾸준하고 검증된 투자 루틴만으로도 충분한 수익을 창출할 수 있음을 증명한다.
+  </div>
+
+  <div class="sub" id="mainSub">미국·한국 5대 자산 ORB 요약 및 가장 최신 일일 거래 결과</div>
+  <div class="note-strip">일일 브리핑 스케줄: 08:00 하이일드 · 09:30 한국 ETF/선물 · 24:00 미국 ETF/선물 (미국 3종 대표 ETF 비교는 환헤지(H) 기준 통일 · 기본 gap 0.02%)</div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-asset="OVERVIEW">종합 요약</button>
+    <button class="tab-btn" data-asset="SPY">S&P 500 (SPY)</button>
+    <button class="tab-btn" data-asset="QQQ">나스닥 (QQQ)</button>
+    <button class="tab-btn" data-asset="TLT">장기국채 (TLT)</button>
+    <button class="tab-btn" data-asset="KOSPI100">KOSPI 100</button>
+    <button class="tab-btn" data-asset="KOSDAQ150">KOSDAQ 150</button>
+    <button class="tab-btn irp-tab" data-asset="IRP">IRP 포트폴리오</button>
+    <button class="tab-btn paper-tab" data-asset="PAPER">모의투자</button>
+  </div>
+
+  <!-- 1) 종합 요약 -->
+  <div id="overviewSection">
+    <div class="card">
+      <div class="controls">
+        <div><label>초기 투자금 ($)</label><input type="number" id="ovInitial" value="10000" step="1000" /></div>
+        <div><label>손절 기준 (%)</label><input type="number" id="ovStopLoss" value="0.5" step="0.1" /></div>
+        <div><label>가상 데이터 일수 (일)</label><input type="number" id="ovSimDays" value="120" min="20" max="500" step="20" /></div>
+        <div>
+          <label>CSV 일괄 업로드 (최대 5개)</label>
+          <input type="file" id="csvBatchFile" accept=".csv" multiple />
+          <div class="file-status" id="batchStatus">매칭됨: 0 / 5 자산 (기본 스냅샷 ~2026-12-27)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">미국 시장 요약 (SPY · QQQ · TLT)</div>
+        <table>
+          <thead><tr><th>자산</th><th>데이터</th><th>1x 수익</th><th>2x 수익</th><th>승률</th><th>1x MDD</th></tr></thead>
+          <tbody id="usSummaryBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="section-title">한국 시장 요약 (KOSPI 100 · KOSDAQ 150)</div>
+        <table>
+          <thead><tr><th>자산</th><th>데이터</th><th>1x 수익</th><th>2x 수익</th><th>승률</th><th>1x MDD</th></tr></thead>
+          <tbody id="krSummaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span>가장 최신 일일 거래 결과 (자산별 최근 거래일)</span>
+        <span style="font-size:0.78rem; color:var(--muted); font-weight:400;">파일명에 spy, qqq, tlt, kospi, kosdaq 포함 시 자동 매칭</span>
+      </div>
+      <table>
+        <thead><tr><th>자산</th><th>최근 거래일</th><th>포지션</th><th>진입가</th><th>청산가</th><th>1x 당일</th><th>2x 당일</th></tr></thead>
+        <tbody id="latestDayBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="section-title">5대 자산 누적 수익률 비교 (1배 기준, %)</div>
+      <canvas id="overviewChart" height="95"></canvas>
+    </div>
+  </div>
+
+  <!-- 2) 개별 자산 상세 -->
+  <div id="detailSection" class="hidden">
+    <div class="card">
+      <div class="controls">
+        <div><label>초기 투자금 ($)</label><input type="number" id="initial" value="10000" step="1000" /></div>
+        <div><label>손절 기준 (%)</label><input type="number" id="stopLoss" value="0.5" step="0.1" /></div>
+        <div><label>왕복 거래비용 (%)</label><input type="number" id="cost" value="0.04" step="0.01" /></div>
+        <div><label>가상 데이터 일수 (일)</label><input type="number" id="simDays" value="120" min="20" max="500" step="20" /></div>
+        <div>
+          <label>레버리지 선택 (복수 체크)</label>
+          <div class="lev-group">
+            <label class="lev-item"><input type="checkbox" class="lev-chk" value="1" checked /> 1x</label>
+            <label class="lev-item"><input type="checkbox" class="lev-chk" value="2" checked /> 2x</label>
+            <label class="lev-item"><input type="checkbox" class="lev-chk" value="3" /> 3x</label>
+          </div>
+        </div>
+        <div>
+          <label id="csvLabel">SPY 15분봉 CSV 업로드</label>
+          <input type="file" id="csvFile" accept=".csv" />
+          <div class="file-status" id="fileStatus">데이터: 기본 스냅샷(~2026-12-27) 대기 중</div>
+        </div>
+        <div><button class="run-btn" id="runBtn">가상투자 다시 실행</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title" id="summaryTitle">SPY 선택 레버리지 성과 비교</div>
+      <table>
+        <thead><tr><th>레버리지</th><th>최종 자산</th><th>누적 수익률</th><th>승률</th><th>최대낙폭 (MDD)</th><th>거래일수</th></tr></thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="section-title" id="etfGapTitle">대표 ETF(환헤지 1배) 갭 & LONG-Only 비교</div>
+      <div class="grid-3" id="etfGapKpis"></div>
+    </div>
+
+    <div class="card"><canvas id="equityChart" height="105"></canvas></div>
+
+    <div class="card scroll">
+      <div class="section-title" id="detailTitle">상세 거래 내역</div>
+      <table>
+        <thead><tr><th>날짜</th><th>포지션</th><th>진입가</th><th>청산가</th><th>순수익률</th><th>계좌 잔고</th></tr></thead>
+        <tbody id="tradeBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 3) IRP 포트폴리오 전용 -->
+  <div id="irpSection" class="hidden">
+    <div class="card">
+      <div class="controls">
+        <div><label>초기 IRP 자산 (만 원)</label><input type="number" id="irpInitial" value="30000" step="1000" min="100" /></div>
+        <div><label>IRP 손절 기준 (%)</label><input type="number" id="irpStopLoss" value="0.5" step="0.1" min="0.1" max="5" /></div>
+        <div><label>ORB 왕복 비용 (%)</label><input type="number" id="irpCost" value="0.04" step="0.01" min="0" max="1" /></div>
+        <div>
+          <label>차트·로그 대표 ETF 선택</label>
+          <select id="irpChartAsset">
+            <option value="PORTFOLIO" selected>전체 포트폴리오 (비중가중 합산)</option>
+            <option value="SPY">미국 S&P500(H) 대표 ETF</option>
+            <option value="QQQ">미국 나스닥100(H) 대표 ETF</option>
+            <option value="KOSPI100">KODEX 코스피100 (237350)</option>
+            <option value="KOSDAQ150">KODEX 코스닥150 (229200)</option>
+            <option value="TLT">ACE 미국30년국채액티브(H) (453850)</option>
+          </select>
+        </div>
+        <div><button class="run-btn" id="irpResetBtn">기본 비중으로 초기화</button></div>
+      </div>
+    </div>
+
+    <div id="irpRuleAlert" class="alert-box alert-ok"></div>
+
+    <div class="grid-3" style="margin-bottom:16px;">
+      <div class="kpi"><div class="kpi-label">포트폴리오 지수(LONG) 누적</div><div class="kpi-val" id="irpIndexRet">0.00%</div></div>
+      <div class="kpi"><div class="kpi-label">대표 ETF 추정 누적 (괴리·보수 반영)</div><div class="kpi-val up" id="irpEtfRet">0.00%</div></div>
+      <div class="kpi"><div class="kpi-label">기간 말 예상 잔고 (만 원)</div><div class="kpi-val" id="irpFinal">0만 원</div></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span>IRP 대표 ETF 롱-온리(SHORT 제외) 시뮬레이션</span>
+        <span style="font-size:0.78rem; color:var(--muted); font-weight:400;">일일 괴리(gap) = 환헤지 비용·시차·체결 슬리피지 추정치 (기본 0.02%)</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>대표 ETF</th><th>구분</th><th>비중%</th><th>일일괴리%</th><th>총보수%</th><th>지수(LONG)</th><th>ETF 추정</th><th>괴리 Δ</th></tr>
+        </thead>
+        <tbody id="irpTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="section-title" id="irpChartTitle">IRP 포트폴리오 누적 추이 (지수 LONG vs 대표 ETF 추정, %)</div>
+      <canvas id="irpChart" height="95"></canvas>
+    </div>
+
+    <div class="card scroll">
+      <div class="section-title" id="irpDailyTitle">대표 ETF 일일 거래 유사도 로그 (최근 거래일 순)</div>
+      <table>
+        <thead><tr><th>날짜</th><th>신호</th><th>진입가</th><th>청산가</th><th>지수(LONG) 당일</th><th>ETF 추정 당일</th><th>일일 괴리 Δ</th></tr></thead>
+        <tbody id="irpDailyBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4) 맨 마지막: 모의투자 탭 -->
+  <div id="paperSection" class="hidden">
+    <div class="card">
+      <div class="section-title">
+        <span>실전 모의 매수 티켓 (Paper Trading)</span>
+        <span style="font-size:0.78rem; color:var(--muted); font-weight:400;">브라우저 localStorage 저장 · 대화창 정산용 요약 복사 지원</span>
+      </div>
+      <div class="controls">
+        <div>
+          <label>자산 (환헤지 H 통일)</label>
+          <select id="ptAsset">
+            <option value="SPY">SPY (미국 S&P500(H))</option>
+            <option value="QQQ">QQQ (미국 나스닥100(H))</option>
+            <option value="TLT">TLT (ACE 미국30년국채(H))</option>
+            <option value="KOSPI100">KOSPI 100 (237350)</option>
+            <option value="KOSDAQ150">KOSDAQ 150 (229200)</option>
+          </select>
+        </div>
+        <div>
+          <label>포지션</label>
+          <select id="ptSide">
+            <option value="LONG">LONG (IRP 기본)</option>
+            <option value="SHORT_REF">SHORT (참고·IRP 불가)</option>
+          </select>
+        </div>
+        <div><label>매수 금액 (만 원)</label><input type="number" id="ptAmount" value="1000" step="100" min="10" /></div>
+        <div><label>진입가</label><input type="number" id="ptEntry" placeholder="예: 600.00" step="0.01" /></div>
+        <div><label>당일 종가 (선택)</label><input type="number" id="ptClose" placeholder="미입력 시 보류" step="0.01" /></div>
+        <div><button class="run-btn" id="ptAddBtn" type="button">가상 매수 기록</button></div>
+      </div>
+      <div class="action-row">
+        <button class="sec-btn" id="ptCopyBtn" type="button">대화창 정산용 요약 복사</button>
+        <button class="sec-btn" id="ptClearBtn" type="button">장부 초기화</button>
+      </div>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:16px;">
+      <div class="kpi"><div class="kpi-label">누적 가상 매수</div><div class="kpi-val" id="ptTotalAmt">0만 원</div></div>
+      <div class="kpi"><div class="kpi-label">추정 손익</div><div class="kpi-val" id="ptTotalPnl">0.0만 원</div></div>
+      <div class="kpi"><div class="kpi-label">누적 수익률</div><div class="kpi-val" id="ptRetPct">0.00%</div></div>
+      <div class="kpi"><div class="kpi-label">기록 건수</div><div class="kpi-val" id="ptCount">0건</div></div>
+    </div>
+
+    <div class="card scroll">
+      <div class="section-title">모의투자 장부</div>
+      <table>
+        <thead>
+          <tr><th>날짜</th><th>자산</th><th>포지션</th><th>금액</th><th>진입가</th><th>종가</th><th>추정 손익</th><th>관리</th></tr>
+        </thead>
+        <tbody id="ptBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="section-title">대화창 정산 요청 텍스트</div>
+      <textarea id="ptSettlementText" rows="5" placeholder="버튼을 누르면 정산용 텍스트가 생성됩니다."></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+const APP_VERSION = "0.13";
+const DEFAULT_AS_OF = "2026-12-27";
+const PAPER_STORAGE_KEY = "orb_irp_paper_ledger_v013";
+document.getElementById("appVersionBadge").textContent = `v${APP_VERSION}`;
+
+const ASSET_KEYS = ["SPY", "QQQ", "TLT", "KOSPI100", "KOSDAQ150"];
+const ASSET_META = {
+  SPY:       { market: "US", short: "SPY",        etfName: "미국 S&P500(H) 대표 ETF",            label: "S&P 500 (SPY)",          color: "#38bdf8", sub: "미국 정규장 09:30~10:00 기준선 · 15분봉 ORB", basePrice: 600,   defaultCost: 0.04, levNames: { 1: "1배 (SPY)", 2: "2배 (SSO/SDS)", 3: "3배 (UPRO/SPXU)" } },
+  QQQ:       { market: "US", short: "QQQ",        etfName: "미국 나스닥100(H) 대표 ETF",          label: "나스닥 (QQQ)",             color: "#a855f7", sub: "미국 정규장 09:30~10:00 기준선 · 15분봉 ORB", basePrice: 500,   defaultCost: 0.04, levNames: { 1: "1배 (QQQ)", 2: "2배 (QLD/QID)", 3: "3배 (TQQQ/SQQQ)" } },
+  TLT:       { market: "US", short: "TLT",        etfName: "ACE 미국30년국채액티브(H) (453850)", label: "장기국채 (TLT)",         color: "#94a3b8", sub: "미국 정규장 09:30~10:00 기준선 · 15분봉 ORB", basePrice: 90,    defaultCost: 0.04, levNames: { 1: "1배 (TLT)", 2: "2배 (UBT/TBT)", 3: "3배 (TMF/TMV)" } },
+  KOSPI100:  { market: "KR", short: "KOSPI 100",  etfName: "KODEX 코스피100 (237350)",           label: "KOSPI 100 (237350.KS)",  color: "#f59e0b", sub: "한국 정규장 09:00~09:30 기준선 · 15분봉 ORB", basePrice: 38000, defaultCost: 0.08, levNames: { 1: "1배 (KODEX 코스피100)", 2: "2배 (시뮬레이션)", 3: "3배 (시뮬레이션)" } },
+  KOSDAQ150: { market: "KR", short: "KOSDAQ 150", etfName: "KODEX 코스닥150 (229200)",          label: "KOSDAQ 150 (229200.KS)", color: "#22c55e", sub: "한국 정규장 09:00~09:30 기준선 · 15분봉 ORB", basePrice: 13000, defaultCost: 0.08, levNames: { 1: "1배 (KODEX 코스닥150)", 2: "2배 (233740 시뮬레이션)", 3: "3배 (시뮬레이션)" } }
+};
+const ASSET_MATCHERS = [
+  { key: "SPY", patterns: ["spy"] },
+  { key: "QQQ", patterns: ["qqq"] },
+  { key: "TLT", patterns: ["tlt"] },
+  { key: "KOSPI100", patterns: ["kospi", "237350"] },
+  { key: "KOSDAQ150", patterns: ["kosdaq", "229200"] }
+];
+const LEV_COLORS = { 1: "#38bdf8", 2: "#f59e0b", 3: "#ef4444" };
+
+const DEFAULT_IRP_ITEMS = [
+  { id: "SPY",       assetKey: "SPY",       name: "미국 S&P500(H) 대표 ETF",            type: "RISK", weight: 30, gap: 0.02, fee: 0.07, cashRet: 0 },
+  { id: "QQQ",       assetKey: "QQQ",       name: "미국 나스닥100(H) 대표 ETF",          type: "RISK", weight: 15, gap: 0.02, fee: 0.07, cashRet: 0 },
+  { id: "KOSPI100",  assetKey: "KOSPI100",  name: "KODEX 코스피100 (237350)",           type: "RISK", weight: 15, gap: 0.02, fee: 0.15, cashRet: 0 },
+  { id: "KOSDAQ150", assetKey: "KOSDAQ150", name: "KODEX 코스닥150 (229200)",          type: "RISK", weight: 10, gap: 0.02, fee: 0.25, cashRet: 0 },
+  { id: "TLT",       assetKey: "TLT",       name: "ACE 미국30년국채액티브(H) (453850)", type: "SAFE", weight: 15, gap: 0.02, fee: 0.05, cashRet: 0 },
+  { id: "CASH",      assetKey: null,        name: "단기채·파킹 ETF / 예금",              type: "SAFE", weight: 15, gap: 0.00, fee: 0.05, cashRet: 3.0 }
+];
+let irpItems = DEFAULT_IRP_ITEMS.map(x => ({ ...x }));
+
+let activeAsset = "OVERVIEW";
+const customRowsByAsset = { SPY: null, QQQ: null, TLT: null, KOSPI100: null, KOSDAQ150: null };
+const mockCacheByAsset = {};
+const fileNameByAsset = { SPY: "", QQQ: "", TLT: "", KOSPI100: "", KOSDAQ150: "" };
+let detailChart, overviewChart, irpChart;
+
+function detectAssetFromFilename(name) {
+  const lower = name.toLowerCase();
+  for (const m of ASSET_MATCHERS) {
+    if (m.patterns.some(p => lower.includes(p))) return m.key;
+  }
+  return null;
+}
+
+function getLatestCsvDate() {
+  let latest = "";
+  for (const key of ASSET_KEYS) {
+    const rows = customRowsByAsset[key];
+    if (rows && rows.length) {
+      const maxD = rows[rows.length - 1].date;
+      if (maxD > latest) latest = maxD;
+    }
+  }
+  return latest;
+}
+
+function updateAsOfUI() {
+  const count = ASSET_KEYS.filter(k => !!customRowsByAsset[k]).length;
+  const latest = getLatestCsvDate();
+  if (count > 0) {
+    const labelDate = latest || DEFAULT_AS_OF;
+    document.getElementById("asOfBadge").textContent = `기준: CSV ${count}/5종 · ~${labelDate}`;
+    document.getElementById("batchStatus").textContent = `매칭됨: ${count} / 5 자산 (최신봉 ${labelDate})`;
+  } else {
+    document.getElementById("asOfBadge").textContent = `기준: 기본 스냅샷 ~${DEFAULT_AS_OF}`;
+    document.getElementById("batchStatus").textContent = `매칭됨: 0 / 5 자산 (기본 스냅샷 ~${DEFAULT_AS_OF})`;
+  }
+}
+
+function generateMockDays(days = 120, startPrice = 600) {
+  const out = [];
+  let price = startPrice;
+  const start = new Date("2026-06-01T00:00:00");
+  for (let i = 0; out.length < days; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    const dateStr = d.toISOString().slice(0, 10);
+    const bars = [];
+    for (let b = 0; b < 26; b++) {
+      const open = price;
+      const move = (Math.random() - 0.495) * price * 0.004;
+      const close = open + move;
+      const high = Math.max(open, close) + Math.random() * price * 0.002;
+      const low = Math.min(open, close) - Math.random() * price * 0.002;
+      bars.push({ open, high, low, close });
+      price = close;
+    }
+    out.push({ date: dateStr, bars });
+  }
+  return out;
+}
+
+function getDaysForAsset(key, simDays = 120) {
+  if (customRowsByAsset[key]) return customRowsByAsset[key];
+  if (!mockCacheByAsset[key] || mockCacheByAsset[key].length !== simDays) {
+    mockCacheByAsset[key] = generateMockDays(simDays, ASSET_META[key].basePrice);
+  }
+  return mockCacheByAsset[key];
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const header = lines[0].toLowerCase().split(",");
+  const idx = {
+    dt: header.findIndex(h => h.includes("date") || h.includes("time") || h.includes("datetime")),
+    high: header.findIndex(h => h.includes("high")),
+    low: header.findIndex(h => h.includes("low")),
+    close: header.findIndex(h => h.includes("close")),
+  };
+  const byDate = {};
+  for (let i = 1; i < lines.length; i++) {
+    const c = lines[i].split(",");
+    if (c.length < 4) continue;
+    const rawDt = (idx.dt >= 0 ? c[idx.dt] : c[0]).trim();
+    const d = rawDt.slice(0, 10);
+    const bar = { high: +c[idx.high], low: +c[idx.low], close: +c[idx.close] };
+    if (!isFinite(bar.high) || !isFinite(bar.low) || !isFinite(bar.close)) continue;
+    (byDate[d] ||= []).push(bar);
+  }
+  return Object.entries(byDate).sort((a, b) => a[0].localeCompare(b[0])).map(([date, bars]) => ({ date, bars }));
+}
+
+function simulateForLeverage(days, initial, sl, cost, lev) {
+  let equity = initial, peak = initial, mdd = 0, wins = 0;
+  const labels = ["시작"], values = [initial], trades = [];
+
+  for (const day of days) {
+    if (day.bars.length < 6) continue;
+    const orHigh = Math.max(day.bars[0].high, day.bars[1].high);
+    const orLow = Math.min(day.bars[0].low, day.bars[1].low);
+    let pos = 0, entry = 0, exit = 0;
+
+    for (let i = 2; i < day.bars.length; i++) {
+      const b = day.bars[i];
+      if (pos === 0) {
+        if (b.high > orHigh) { pos = 1; entry = orHigh; }
+        else if (b.low < orLow) { pos = -1; entry = orLow; }
+      } else {
+        if (pos === 1 && b.low <= entry * (1 - sl)) { exit = entry * (1 - sl); break; }
+        if (pos === -1 && b.high >= entry * (1 + sl)) { exit = entry * (1 + sl); break; }
+      }
+    }
+    if (pos === 0) continue;
+    if (exit === 0) exit = day.bars[day.bars.length - 1].close;
+
+    const gross = ((exit - entry) / entry) * pos * lev;
+    const net = gross - cost * lev;
+    equity *= (1 + net);
+    if (net > 0) wins++;
+    peak = Math.max(peak, equity);
+    mdd = Math.min(mdd, (equity - peak) / peak);
+    labels.push(day.date);
+    values.push(+equity.toFixed(2));
+    trades.push({ date: day.date, pos: pos === 1 ? "LONG" : "SHORT", entry, exit, net, equity });
+  }
+
+  return { lev, labels, values, trades, final: equity, totalRet: ((equity - initial) / initial) * 100, winRate: trades.length ? (wins / trades.length) * 100 : 0, mdd: mdd * 100 };
+}
+
+function simulateIrpLongOnly(days, sl, costPct, dailyGapPct, annualFeePct) {
+  let idxEq = 10000, etfEq = 10000;
+  const cost = costPct / 100;
+  const dailyGap = dailyGapPct / 100;
+  const dailyFee = (annualFeePct / 100) / 252;
+  const labels = ["시작"], idxCurve = [0], etfCurve = [0], dailyLogs = [];
+  const dateMap = {};
+
+  for (const day of days) {
+    if (day.bars.length < 6) continue;
+    const orHigh = Math.max(day.bars[0].high, day.bars[1].high);
+    let entered = false, entry = 0, exit = 0;
+
+    for (let i = 2; i < day.bars.length; i++) {
+      const b = day.bars[i];
+      if (!entered) {
+        if (b.high > orHigh) { entered = true; entry = orHigh; }
+      } else {
+        if (b.low <= entry * (1 - sl)) { exit = entry * (1 - sl); break; }
+      }
+    }
+    if (!entered) continue;
+    if (exit === 0) exit = day.bars[day.bars.length - 1].close;
+
+    const gross = (exit - entry) / entry;
+    const idxNet = gross - cost;
+    const etfNet = gross - cost - dailyGap - dailyFee;
+    idxEq *= (1 + idxNet);
+    etfEq *= (1 + etfNet);
+
+    const idxPct = +(((idxEq - 10000) / 10000) * 100).toFixed(2);
+    const etfPct = +(((etfEq - 10000) / 10000) * 100).toFixed(2);
+    labels.push(day.date);
+    idxCurve.push(idxPct);
+    etfCurve.push(etfPct);
+    dateMap[day.date] = { idxPct, etfPct };
+    dailyLogs.push({ date: day.date, signal: "LONG", entry, exit, idxNet, etfNet, diff: etfNet - idxNet });
+  }
+
+  return { idxRet: ((idxEq - 10000) / 10000) * 100, etfRet: ((etfEq - 10000) / 10000) * 100, diff: ((etfEq - idxEq) / 10000) * 100, labels, idxCurve, etfCurve, dateMap, dailyLogs };
+}
+
+function fmtPct(v) { return `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`; }
+
+function renderOverview() {
+  updateAsOfUI();
+  document.getElementById("mainTitle").textContent = "ORB 가상투자 백테스터 — 종합 요약";
+  document.getElementById("mainSub").textContent = "미국·한국 5대 자산 ORB 요약 및 가장 최신 일일 거래 결과";
+  document.title = `ORB 백테스터 종합요약 v${APP_VERSION}`;
+
+  const initial = +document.getElementById("ovInitial").value || 10000;
+  const sl = (+document.getElementById("ovStopLoss").value || 0.5) / 100;
+  const simDays = +document.getElementById("ovSimDays").value || 120;
+
+  const summaryRows = { US: [], KR: [] };
+  const latestRows = [];
+  const datasets = [];
+  let maxLabels = [];
+
+  for (const key of ASSET_KEYS) {
+    const meta = ASSET_META[key];
+    const isReal = !!customRowsByAsset[key];
+    const days = getDaysForAsset(key, simDays);
+    const cost = meta.defaultCost / 100;
+
+    const r1 = simulateForLeverage(days, initial, sl, cost, 1);
+    const r2 = simulateForLeverage(days, initial, sl, cost, 2);
+    const badge = isReal ? `<span class="data-badge badge-real">CSV</span>` : `<span class="data-badge badge-mock">Snap</span>`;
+
+    summaryRows[meta.market].push(`
+      <tr>
+        <td style="color:${meta.color}; font-weight:700;">${meta.short}</td>
+        <td>${badge}</td>
+        <td class="${r1.totalRet >= 0 ? 'up' : 'down'}">${fmtPct(r1.totalRet)}</td>
+        <td class="${r2.totalRet >= 0 ? 'up' : 'down'}">${fmtPct(r2.totalRet)}</td>
+        <td>${r1.winRate.toFixed(1)}%</td>
+        <td class="down">${r1.mdd.toFixed(2)}%</td>
+      </tr>
+    `);
+
+    const last1 = r1.trades[r1.trades.length - 1];
+    const last2 = r2.trades[r2.trades.length - 1];
+    if (last1 && last2) {
+      latestRows.push(`
+        <tr>
+          <td style="color:${meta.color}; font-weight:700;">${meta.short} ${badge}</td>
+          <td>${last1.date}</td>
+          <td class="${last1.pos === 'LONG' ? 'up' : 'down'}">${last1.pos}</td>
+          <td>${last1.entry.toFixed(2)}</td>
+          <td>${last1.exit.toFixed(2)}</td>
+          <td class="${last1.net >= 0 ? 'up' : 'down'}">${fmtPct(last1.net * 100)}</td>
+          <td class="${last2.net >= 0 ? 'up' : 'down'}">${fmtPct(last2.net * 100)}</td>
+        </tr>
+      `);
+    }
+
+    if (r1.labels.length > maxLabels.length) maxLabels = r1.labels;
+    datasets.push({
+      label: `${meta.short}${isReal ? "" : " (Snap)"}`,
+      data: r1.values.map(v => +(((v - initial) / initial) * 100).toFixed(2)),
+      borderColor: meta.color,
+      backgroundColor: "transparent",
+      tension: 0.15,
+      pointRadius: 1.2,
+      borderWidth: 2
+    });
+  }
+
+  document.getElementById("usSummaryBody").innerHTML = summaryRows.US.join("");
+  document.getElementById("krSummaryBody").innerHTML = summaryRows.KR.join("");
+  document.getElementById("latestDayBody").innerHTML = latestRows.join("");
+
+  if (overviewChart) overviewChart.destroy();
+  overviewChart = new Chart(document.getElementById("overviewChart"), {
+    type: "line",
+    data: { labels: maxLabels, datasets },
+    options: {
+      responsive: true,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { color: "#cbd5e1" } } },
+      scales: { x: { ticks: { color: "#94a3b8", maxTicksLimit: 10 } }, y: { ticks: { color: "#94a3b8", callback: v => `${v}%` } } }
+    }
+  });
+}
+
+function syncAssetHeader() {
+  updateAsOfUI();
+  const meta = ASSET_META[activeAsset];
+  document.getElementById("mainTitle").textContent = `ORB 가상투자 백테스터 — ${meta.label}`;
+  document.getElementById("mainSub").textContent = meta.sub;
+  document.getElementById("csvLabel").textContent = `${activeAsset} 15분봉 CSV 업로드`;
+  document.getElementById("summaryTitle").textContent = `${activeAsset} 선택 레버리지 성과 비교`;
+  document.getElementById("fileStatus").textContent = customRowsByAsset[activeAsset]
+    ? `실제 CSV 적용 중: ${fileNameByAsset[activeAsset]}`
+    : `데이터: 기본 스냅샷(~${DEFAULT_AS_OF}) 대기 중`;
+  document.title = `ORB 백테스터 ${activeAsset} v${APP_VERSION}`;
+}
+
+function runDetailBacktest() {
+  syncAssetHeader();
+  const initial = +document.getElementById("initial").value || 10000;
+  const sl = (+document.getElementById("stopLoss").value || 0.5) / 100;
+  const cost = (+document.getElementById("cost").value || 0.04) / 100;
+  const costPct = +document.getElementById("cost").value || 0.04;
+  const simDays = +document.getElementById("simDays").value || 120;
+  const selectedLevs = [...document.querySelectorAll(".lev-chk:checked")].map(el => +el.value);
+
+  if (selectedLevs.length === 0) {
+    alert("최소 1개 이상의 레버리지(1x, 2x, 3x)를 선택해주세요.");
+    return;
+  }
+
+  const meta = ASSET_META[activeAsset];
+  const days = getDaysForAsset(activeAsset, simDays);
+  const results = selectedLevs.map(lev => simulateForLeverage(days, initial, sl, cost, lev));
+
+  document.getElementById("summaryBody").innerHTML = results.map(r => `
+    <tr>
+      <td style="color:${LEV_COLORS[r.lev]}; font-weight:700;">${meta.levNames[r.lev]}</td>
+      <td>$${r.final.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
+      <td class="${r.totalRet >= 0 ? 'up' : 'down'}">${fmtPct(r.totalRet)}</td>
+      <td>${r.winRate.toFixed(1)}%</td>
+      <td class="down">${r.mdd.toFixed(2)}%</td>
+      <td>${r.trades.length}일</td>
+    </tr>
+  `).join("");
+
+  const irpCfg = irpItems.find(x => x.assetKey === activeAsset) || { gap: 0.02, fee: 0.1 };
+  const etfSim = simulateIrpLongOnly(days, sl, costPct, irpCfg.gap, irpCfg.fee);
+  const gapDelta = etfSim.etfRet - etfSim.idxRet;
+  document.getElementById("etfGapTitle").textContent = `대표 ETF 갭 비교 — ${meta.etfName}`;
+  document.getElementById("etfGapKpis").innerHTML = `
+    <div class="kpi"><div class="kpi-label">지수 LONG-Only 누적</div><div class="kpi-val ${etfSim.idxRet >= 0 ? 'up' : 'down'}">${fmtPct(etfSim.idxRet)}</div></div>
+    <div class="kpi"><div class="kpi-label">대표 ETF 추정 누적 (gap ${irpCfg.gap}% / 보수 ${irpCfg.fee}%)</div><div class="kpi-val ${etfSim.etfRet >= 0 ? 'up' : 'down'}">${fmtPct(etfSim.etfRet)}</div></div>
+    <div class="kpi"><div class="kpi-label">LONG-Only 대비 괴리 Δ</div><div class="kpi-val ${gapDelta >= 0 ? 'up' : 'down'}">${fmtPct(gapDelta)}</div></div>
+  `;
+
+  const detail = results[0];
+  document.getElementById("detailTitle").textContent = `상세 거래 내역 (${meta.levNames[detail.lev]} 기준)`;
+  document.getElementById("tradeBody").innerHTML = [...detail.trades].reverse().map(t => `
+    <tr>
+      <td>${t.date}</td>
+      <td class="${t.pos === 'LONG' ? 'up' : 'down'}">${t.pos}</td>
+      <td>${t.entry.toFixed(2)}</td>
+      <td>${t.exit.toFixed(2)}</td>
+      <td class="${t.net >= 0 ? 'up' : 'down'}">${fmtPct(t.net * 100)}</td>
+      <td>$${t.equity.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
+    </tr>
+  `).join("");
+
+  if (detailChart) detailChart.destroy();
+  detailChart = new Chart(document.getElementById("equityChart"), {
+    type: "line",
+    data: {
+      labels: results[0].labels,
+      datasets: results.map(r => ({ label: meta.levNames[r.lev], data: r.values, borderColor: LEV_COLORS[r.lev], backgroundColor: "transparent", tension: 0.15, pointRadius: 1.5, borderWidth: 2 }))
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { color: "#cbd5e1" } } },
+      scales: { x: { ticks: { color: "#94a3b8", maxTicksLimit: 10 } }, y: { ticks: { color: "#94a3b8" } } }
+    }
+  });
+}
+
+function buildPortfolioCurves(simMap, norm) {
+  const dateSet = new Set();
+  for (const it of irpItems) {
+    if (!it.assetKey || !simMap[it.assetKey]) continue;
+    for (const d of simMap[it.assetKey].dailyLogs) dateSet.add(d.date);
+  }
+  const dates = [...dateSet].sort();
+  if (!dates.length) return { labels: ["시작"], idxCurve: [0], etfCurve: [0] };
+  const lastIdx = {}, lastEtf = {};
+  const labels = ["시작"], idxCurve = [0], etfCurve = [0];
+
+  for (const d of dates) {
+    let wIdx = 0, wEtf = 0;
+    for (const it of irpItems) {
+      const w = (+it.weight || 0) / norm;
+      if (!it.assetKey) {
+        const cashDay = (((+it.cashRet || 0) - (+it.fee || 0)) / 252);
+        lastEtf[it.id] = (lastEtf[it.id] ?? 0) + cashDay;
+        lastIdx[it.id] = lastEtf[it.id];
+      } else {
+        const rec = simMap[it.assetKey]?.dateMap?.[d];
+        if (rec) { lastIdx[it.id] = rec.idxPct; lastEtf[it.id] = rec.etfPct; }
+      }
+      wIdx += w * (lastIdx[it.id] ?? 0);
+      wEtf += w * (lastEtf[it.id] ?? 0);
+    }
+    labels.push(d);
+    idxCurve.push(+wIdx.toFixed(2));
+    etfCurve.push(+wEtf.toFixed(2));
+  }
+  return { labels, idxCurve, etfCurve };
+}
+
+function renderIrp() {
+  updateAsOfUI();
+  document.getElementById("mainTitle").textContent = "IRP 포트폴리오 시뮬레이터 — ORB 롱-온리 & 대표 ETF 괴리";
+  document.getElementById("mainSub").textContent = "인버스(SHORT) 제외 · LONG 돌파 반영 · 환헤지(H) 기준 대표 ETF 비교";
+  document.title = `IRP 포트폴리오 v${APP_VERSION}`;
+
+  const initial = +document.getElementById("irpInitial").value || 30000;
+  const sl = (+document.getElementById("irpStopLoss").value || 0.5) / 100;
+  const costPct = +document.getElementById("irpCost").value || 0.04;
+  const selectedChart = document.getElementById("irpChartAsset").value;
+
+  const totalW = irpItems.reduce((s, x) => s + (+x.weight || 0), 0);
+  const riskW = irpItems.filter(x => x.type === "RISK").reduce((s, x) => s + (+x.weight || 0), 0);
+  const safeW = irpItems.filter(x => x.type === "SAFE").reduce((s, x) => s + (+x.weight || 0), 0);
+
+  const alertEl = document.getElementById("irpRuleAlert");
+  const msgs = [];
+  if (Math.abs(totalW - 100) > 0.01) msgs.push(`비중 합계가 <strong>${totalW.toFixed(1)}%</strong>입니다.`);
+  if (riskW > 70) msgs.push(`위험자산 비중이 <strong>${riskW.toFixed(1)}%</strong>로 한도(70%)를 초과했습니다.`);
+  if (msgs.length) {
+    alertEl.className = "alert-box alert-bad";
+    alertEl.innerHTML = `주의: ${msgs.join(" / ")}`;
+  } else {
+    alertEl.className = "alert-box alert-ok";
+    alertEl.innerHTML = `IRP 규정 충족: 총 비중 100% · 위험자산 ${riskW.toFixed(0)}% / 안전자산 ${safeW.toFixed(0)}% (SHORT 신호는 현금 대기)`;
+  }
+
+  const norm = totalW > 0 ? totalW : 1;
+  let portIdxRet = 0, portEtfRet = 0;
+  const simMap = {};
+
+  const tbody = document.getElementById("irpTableBody");
+  tbody.innerHTML = irpItems.map((it, i) => {
+    const wRatio = (+it.weight || 0) / norm;
+    let idxRet = 0, etfRet = 0, diff = 0;
+    if (it.assetKey) {
+      const days = getDaysForAsset(it.assetKey, 120);
+      const sim = simulateIrpLongOnly(days, sl, costPct, +it.gap || 0, +it.fee || 0);
+      simMap[it.assetKey] = sim;
+      idxRet = sim.idxRet; etfRet = sim.etfRet; diff = sim.diff;
+    } else {
+      const cashAnnualNet = (+it.cashRet || 0) - (+it.fee || 0);
+      idxRet = cashAnnualNet * (60 / 252); etfRet = idxRet; diff = 0;
+    }
+    portIdxRet += wRatio * idxRet;
+    portEtfRet += wRatio * etfRet;
+    const badge = it.type === "RISK" ? `<span class="data-badge badge-warn">위험</span>` : `<span class="data-badge badge-real">안전</span>`;
+    return `
+      <tr>
+        <td style="font-weight:600;">${it.name}</td>
+        <td>${badge}</td>
+        <td><input type="number" class="irp-input" data-idx="${i}" data-field="weight" value="${it.weight}" step="5" min="0" max="100" /></td>
+        <td><input type="number" class="irp-input" data-idx="${i}" data-field="gap" value="${it.gap}" step="0.01" min="0" max="1" ${it.assetKey ? "" : "disabled"} /></td>
+        <td><input type="number" class="irp-input" data-idx="${i}" data-field="fee" value="${it.fee}" step="0.01" min="0" max="3" /></td>
+        <td class="${idxRet >= 0 ? 'up' : 'down'}">${fmtPct(idxRet)}</td>
+        <td class="${etfRet >= 0 ? 'up' : 'down'}">${fmtPct(etfRet)}</td>
+        <td class="${diff >= 0 ? 'up' : 'down'}">${fmtPct(diff)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll(".irp-input").forEach(inp => {
+    inp.addEventListener("change", (e) => {
+      const idx = +e.target.dataset.idx;
+      irpItems[idx][e.target.dataset.field] = +e.target.value || 0;
+      renderIrp();
+    });
+  });
+
+  const finalBal = initial * (1 + portEtfRet / 100);
+  document.getElementById("irpIndexRet").textContent = fmtPct(portIdxRet);
+  document.getElementById("irpEtfRet").textContent = fmtPct(portEtfRet);
+  document.getElementById("irpFinal").textContent = `${Math.round(finalBal).toLocaleString()}만 원`;
+
+  let chartData, chartTitle, dailyLogs, dailyTitle;
+  if (selectedChart === "PORTFOLIO") {
+    chartData = buildPortfolioCurves(simMap, norm);
+    chartTitle = "전체 IRP 포트폴리오 누적 추이 (비중가중 지수 LONG vs ETF 추정, %)";
+    dailyLogs = (simMap["SPY"]?.dailyLogs || []);
+    dailyTitle = "일일 거래 유사도 로그 (기준: 미국 S&P500(H) / SPY)";
+  } else {
+    const item = irpItems.find(x => x.assetKey === selectedChart);
+    const sim = simMap[selectedChart] || { labels: ["시작"], idxCurve: [0], etfCurve: [0], dailyLogs: [] };
+    chartData = { labels: sim.labels, idxCurve: sim.idxCurve, etfCurve: sim.etfCurve };
+    chartTitle = `${item?.name || selectedChart} 누적 추이 (지수 LONG vs ETF 추정, %)`;
+    dailyLogs = sim.dailyLogs;
+    dailyTitle = `${item?.name || selectedChart} 일일 거래 유사도 로그 (최근 거래일 순)`;
+  }
+
+  document.getElementById("irpChartTitle").textContent = chartTitle;
+  document.getElementById("irpDailyTitle").textContent = dailyTitle;
+
+  if (irpChart) irpChart.destroy();
+  irpChart = new Chart(document.getElementById("irpChart"), {
+    type: "line",
+    data: {
+      labels: chartData.labels,
+      datasets: [
+        { label: "지수(LONG-Only) 누적 %", data: chartData.idxCurve, borderColor: "#38bdf8", backgroundColor: "transparent", tension: 0.15, borderWidth: 2, pointRadius: 1.2 },
+        { label: "대표 ETF 추정 누적 %", data: chartData.etfCurve, borderColor: "#22c55e", backgroundColor: "rgba(34,197,94,0.12)", fill: true, tension: 0.15, borderWidth: 2, pointRadius: 1.2 }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { color: "#cbd5e1" } } },
+      scales: { x: { ticks: { color: "#94a3b8", maxTicksLimit: 10 } }, y: { ticks: { color: "#94a3b8", callback: v => `${v}%` } } }
+    }
+  });
+
+  document.getElementById("irpDailyBody").innerHTML = [...dailyLogs].reverse().slice(0, 30).map(d => `
+    <tr>
+      <td>${d.date}</td>
+      <td class="up">${d.signal}</td>
+      <td>${d.entry.toFixed(2)}</td>
+      <td>${d.exit.toFixed(2)}</td>
+      <td class="${d.idxNet >= 0 ? 'up' : 'down'}">${fmtPct(d.idxNet * 100)}</td>
+      <td class="${d.etfNet >= 0 ? 'up' : 'down'}">${fmtPct(d.etfNet * 100)}</td>
+      <td class="${d.diff >= 0 ? 'up' : 'down'}">${fmtPct(d.diff * 100)}</td>
+    </tr>
+  `).join("");
+}
+
+function loadPaperLedger() {
+  try { return JSON.parse(localStorage.getItem(PAPER_STORAGE_KEY) || "[]"); }
+  catch { return []; }
+}
+function savePaperLedger(rows) {
+  localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify(rows));
+}
+window.deletePaperRow = function(idx) {
+  const rows = loadPaperLedger();
+  rows.splice(idx, 1);
+  savePaperLedger(rows);
+  renderPaper();
+};
+
+function renderPaper() {
+  updateAsOfUI();
+  document.getElementById("mainTitle").textContent = "실전 모의투자 장부 — Paper Trading";
+  document.getElementById("mainSub").textContent = "매일의 루틴대로 가상 매수·종가 기록 후 대화창에서 정산 및 피드백";
+  document.title = `모의투자 v${APP_VERSION}`;
+
+  const rows = loadPaperLedger();
+  let totalAmt = 0, totalPnl = 0;
+
+  const html = rows.map((r, i) => {
+    const hasClose = typeof r.close === "number" && r.close > 0 && r.entry > 0;
+    const pnl = hasClose
+      ? ((r.side === "LONG" ? (r.close - r.entry) / r.entry : (r.entry - r.close) / r.entry) * r.amount)
+      : 0;
+    totalAmt += r.amount;
+    totalPnl += pnl;
+    return `
+      <tr>
+        <td>${r.date}</td>
+        <td style="font-weight:700;">${r.asset}</td>
+        <td class="${r.side === 'LONG' ? 'up' : 'warn'}">${r.side}</td>
+        <td>${r.amount.toLocaleString()}만 원</td>
+        <td>${r.entry}</td>
+        <td>${hasClose ? r.close : "-"}</td>
+        <td class="${pnl >= 0 ? 'up' : 'down'}">${hasClose ? `${pnl >= 0 ? "+" : ""}${pnl.toFixed(1)}만 원` : "보류"}</td>
+        <td><button class="mini-btn" type="button" onclick="deletePaperRow(${i})">삭제</button></td>
+      </tr>
+    `;
+  }).join("");
+
+  const retPct = totalAmt > 0 ? (totalPnl / totalAmt) * 100 : 0;
+  document.getElementById("ptTotalAmt").textContent = `${totalAmt.toLocaleString()}만 원`;
+  const pnlEl = document.getElementById("ptTotalPnl");
+  pnlEl.textContent = `${totalPnl >= 0 ? "+" : ""}${totalPnl.toFixed(1)}만 원`;
+  pnlEl.className = `kpi-val ${totalPnl >= 0 ? "up" : "down"}`;
+  const retEl = document.getElementById("ptRetPct");
+  retEl.textContent = fmtPct(retPct);
+  retEl.className = `kpi-val ${retPct >= 0 ? "up" : "down"}`;
+  document.getElementById("ptCount").textContent = `${rows.length}건`;
+  document.getElementById("ptBody").innerHTML = html || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">아직 기록된 모의투자가 없습니다.</td></tr>`;
+}
+
+function renderActiveView() {
+  document.getElementById("overviewSection").classList.add("hidden");
+  document.getElementById("detailSection").classList.add("hidden");
+  document.getElementById("irpSection").classList.add("hidden");
+  document.getElementById("paperSection").classList.add("hidden");
+
+  if (activeAsset === "OVERVIEW") {
+    document.getElementById("overviewSection").classList.remove("hidden");
+    renderOverview();
+  } else if (activeAsset === "IRP") {
+    document.getElementById("irpSection").classList.remove("hidden");
+    renderIrp();
+  } else if (activeAsset === "PAPER") {
+    document.getElementById("paperSection").classList.remove("hidden");
+    renderPaper();
+  } else {
+    document.getElementById("detailSection").classList.remove("hidden");
+    runDetailBacktest();
+  }
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeAsset = btn.dataset.asset;
+    if (activeAsset !== "OVERVIEW" && activeAsset !== "IRP" && activeAsset !== "PAPER") {
+      document.getElementById("cost").value = ASSET_META[activeAsset].defaultCost;
+      document.getElementById("csvFile").value = "";
+    }
+    renderActiveView();
+  });
+});
+
+document.getElementById("csvBatchFile").addEventListener("change", async (e) => {
+  const files = [...(e.target.files || [])];
+  if (!files.length) return;
+  const unmatched = [];
+  for (const f of files) {
+    const key = detectAssetFromFilename(f.name);
+    if (!key) { unmatched.push(f.name); continue; }
+    const text = await f.text();
+    customRowsByAsset[key] = parseCSV(text);
+    fileNameByAsset[key] = f.name;
+  }
+  renderOverview();
+  if (unmatched.length) {
+    alert(`자동 매칭되지 않은 파일: ${unmatched.join(", ")}\n파일명에 spy, qqq, tlt, kospi, kosdaq 중 하나를 넣어주세요.`);
+  }
+});
+
+document.getElementById("resetSnapshotBtn").addEventListener("click", () => {
+  for (const k of ASSET_KEYS) {
+    customRowsByAsset[k] = null;
+    fileNameByAsset[k] = "";
+  }
+  document.getElementById("csvBatchFile").value = "";
+  document.getElementById("csvFile").value = "";
+  renderActiveView();
+});
+
+["ovInitial", "ovStopLoss", "ovSimDays"].forEach(id => document.getElementById(id).addEventListener("change", renderOverview));
+["irpInitial", "irpStopLoss", "irpCost", "irpChartAsset"].forEach(id => document.getElementById(id).addEventListener("change", renderIrp));
+document.getElementById("irpResetBtn").addEventListener("click", () => {
+  irpItems = DEFAULT_IRP_ITEMS.map(x => ({ ...x }));
+  renderIrp();
+});
+document.querySelectorAll(".lev-chk").forEach(el => el.addEventListener("change", runDetailBacktest));
+document.getElementById("csvFile").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (!f || activeAsset === "OVERVIEW" || activeAsset === "IRP" || activeAsset === "PAPER") return;
+  const r = new FileReader();
+  r.onload = () => {
+    customRowsByAsset[activeAsset] = parseCSV(r.result);
+    fileNameByAsset[activeAsset] = f.name;
+    runDetailBacktest();
+  };
+  r.readAsText(f);
+});
+document.getElementById("runBtn").addEventListener("click", runDetailBacktest);
+
+document.getElementById("ptAddBtn").addEventListener("click", () => {
+  const asset = document.getElementById("ptAsset").value;
+  const side = document.getElementById("ptSide").value;
+  const amount = +document.getElementById("ptAmount").value || 0;
+  const entry = +document.getElementById("ptEntry").value || 0;
+  const closeRaw = document.getElementById("ptClose").value;
+  const close = closeRaw ? +closeRaw : null;
+  if (!amount || !entry) { alert("매수 금액과 진입가를 입력하세요."); return; }
+  const rows = loadPaperLedger();
+  rows.unshift({ date: new Date().toISOString().slice(0, 10), asset, side, amount, entry, close });
+  savePaperLedger(rows);
+  renderPaper();
+});
+
+document.getElementById("ptCopyBtn").addEventListener("click", async () => {
+  const rows = loadPaperLedger();
+  const latest = getLatestCsvDate() || DEFAULT_AS_OF;
+  const summary = [
+    `[모의투자 정산 요청 | v${APP_VERSION} | 기준 ~${latest}]`,
+    "노스스타: 매일매일의 꾸준하고 검증된 투자 루틴만으로도 충분한 수익을 창출할 수 있음을 증명한다.",
+    ...rows.map(r => `- ${r.date} | ${r.asset} | ${r.side} | ${r.amount}만 원 @ ${r.entry} → 종가 ${r.close ?? "미입력"}`)
+  ].join("\n");
+  document.getElementById("ptSettlementText").value = summary;
+  try { await navigator.clipboard.writeText(summary); } catch {}
+});
+
+document.getElementById("ptClearBtn").addEventListener("click", () => {
+  savePaperLedger([]);
+  renderPaper();
+});
+
+renderActiveView();
+</script>
+</body>
+</html>
